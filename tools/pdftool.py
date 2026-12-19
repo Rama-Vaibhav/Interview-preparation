@@ -5,12 +5,14 @@
   pdftool.py finalize <content.pdf> <overlay.pdf> <spec.json> <out.pdf>
       stamps running heads/folios from the overlay, replaces the outline with the book's bookmarks,
       sets page labels (cover / roman front matter / arabic main matter) and document metadata.
+      Unless spec["keepTags"] is true, it also drops Chrome's structure tree (the accessibility
+      tags): about 170,000 small objects that pypdf cannot pack into object streams.
 """
 import json
 import sys
 
 from pypdf import PdfReader, PdfWriter
-from pypdf.generic import NameObject
+from pypdf.generic import ArrayObject, DictionaryObject, IndirectObject, NameObject
 
 
 def outline(pdf):
@@ -26,6 +28,43 @@ def outline(pdf):
 
     walk(reader.outline, 0)
     print(json.dumps({"pages": len(reader.pages), "outline": out}))
+
+
+# Keys through which the structure tree points at objects that live on without it
+OUTSIDE_THE_TREE = {"/Pg", "/Obj", "/Stm", "/StmOwn"}
+
+
+def drop_structure_tree(writer):
+    """Removes the tagged-PDF structure tree and every reference to it. Text, links,
+    bookmarks and search are unaffected; screen readers lose the reading-order tags.
+    The tree's objects point at each other, so pypdf would keep them as "referenced":
+    they are freed here explicitly."""
+    root = writer._root_object
+    doomed = set()
+    stack = [root.raw_get("/StructTreeRoot")] if "/StructTreeRoot" in root else []
+    while stack:
+        node = stack.pop()
+        if isinstance(node, IndirectObject):
+            if node.idnum in doomed:
+                continue
+            doomed.add(node.idnum)
+            node = node.get_object()
+        if isinstance(node, DictionaryObject):
+            stack.extend(v for k, v in node.items() if k not in OUTSIDE_THE_TREE)
+        elif isinstance(node, ArrayObject):
+            stack.extend(node)
+    for key in ("/StructTreeRoot", "/MarkInfo"):
+        if key in root:
+            del root[NameObject(key)]
+    for page in writer.pages:
+        if "/StructParents" in page:
+            del page[NameObject("/StructParents")]
+        for annot in page.get("/Annots", []) or []:
+            annot = annot.get_object()
+            if "/StructParent" in annot:
+                del annot[NameObject("/StructParent")]
+    for idnum in doomed:
+        writer._objects[idnum - 1] = None
 
 
 def finalize(content, overlay, spec_path, out_path):
@@ -51,6 +90,8 @@ def finalize(content, overlay, spec_path, out_path):
         writer.set_page_label(label["from"], label["to"], style=label.get("style"),
                               prefix=label.get("prefix"), start=label.get("start", 1))
     writer.add_metadata(spec["metadata"])
+    if not spec.get("keepTags"):
+        drop_structure_tree(writer)
     writer.page_mode = "/UseOutlines"
     writer.compress_identical_objects(remove_duplicates=True, remove_unreferenced=True)
     with open(out_path, "wb") as fh:

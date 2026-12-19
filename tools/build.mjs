@@ -5,6 +5,7 @@
 //   node build.mjs                 full build
 //   node build.mjs --html          HTML only (build/book.html)
 //   node build.mjs --only=1,4,A    subset of chapters/appendices (for quick checks)
+//   node build.mjs --keep-tags     keep Chrome's accessibility tags (about 25 MB larger)
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
@@ -22,6 +23,7 @@ const CHROME = process.env.CHROME_PATH || '/Applications/Google Chrome.app/Conte
 const PDF_NAME = 'Complete_Full_Stack_Development_Industry_Readiness_Handbook.pdf';
 const argv = process.argv.slice(2);
 const HTML_ONLY = argv.includes('--html');
+const KEEP_TAGS = argv.includes('--keep-tags');
 const ONLY = new Set(((argv.find((a) => a.startsWith('--only=')) || '').slice(7)).split(',').filter(Boolean));
 const SOL_MARK = '<!-- SOLUTIONS -->';
 const warn = (...a) => console.warn('WARN', ...a);
@@ -476,7 +478,7 @@ for (const p of parts) {
   }
 }
 const spec = {
-  stamp, bookmarks,
+  stamp, bookmarks, keepTags: KEEP_TAGS,
   labels: [
     { from: 0, to: 0, prefix: 'Cover' },
     ...(mainStart > 1 ? [{ from: 1, to: mainStart - 1, style: '/r', start: 1 }] : []),

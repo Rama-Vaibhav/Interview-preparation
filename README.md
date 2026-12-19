@@ -18,9 +18,14 @@ timetable.
 The PDF has a table of contents, PDF bookmarks and page numbers. Solutions to the exercises are
 collected in Appendix A, so you can attempt each exercise before you read its answer.
 
+The chapter sources are committed as each chapter is finished. The PDF is rebuilt and committed
+less often, usually when a part of the book is complete, because every committed copy of a binary
+file stays in the repository's history. To read the newest chapters before the next PDF commit,
+build the book yourself (see below).
+
 ## Status
 
-Work in progress. Chapters 1 to 25 are complete. The remaining chapters are being written in
+Work in progress. Chapters 1 to 26 are complete. The remaining chapters are being written in
 order. Until a chapter is written, the PDF shows a placeholder page for it. Chapters marked
 "in progress" already contain reused core material, and their new sections are still to come.
 
@@ -31,8 +36,7 @@ order. Until a chapter is written, the PDF shows a placeholder page for it. Chap
 | B · Frontend engineering | 9 HTML and accessibility · 10 CSS · 11 React fundamentals · 12 Advanced React · 13 Angular · 14 Browser engineering | Written |
 | C · Backend engineering | 15 Node.js · 16 Express · 17 NestJS · 18 Spring Boot · 19 ASP.NET Core · 20 Backend architecture | Written |
 | D · Data and databases | 21 SQL · 22 SQL workbook · 23 MongoDB, Redis and caching · 24 Database engineering | Written |
-| E · APIs, security protocols and integration | 25 HTTP, REST and API design | Written |
-| | 26 Authentication and authorization | In progress |
+| E · APIs, security protocols and integration | 25 HTTP, REST and API design · 26 Authentication and authorization | Written |
 | | 27 API testing and integration | Planned |
 | F · Engineering practices | 28 Git and team workflows | In progress |
 | | 29 Testing · 30 Debugging and code quality · 31 Requirements and domain modelling | Planned |
@@ -68,11 +72,17 @@ cd tools
 npm ci
 node build.mjs                 # the whole book, written to the repository root
 node build.mjs --only=25       # one chapter, written to build/partial.pdf
+node build.mjs --keep-tags     # keep the accessibility tags (structure tree) in the PDF
 ```
 
 If Chrome is not installed in the usual macOS location, set `CHROME_PATH` to its executable.
 The build lays the book out until the page numbers in the contents are stable; a full build takes
 about a minute.
+
+Chrome generates a tagged PDF, and the build uses the tags to find the page of every heading. The
+finished PDF then drops the tags, which are about 170,000 small objects and would more than
+double the file's size. Text, search, links and bookmarks are unaffected. If you use a screen
+reader, build with `--keep-tags`.
 
 ## About the code and the facts
 
